@@ -11,6 +11,13 @@ function str(formData: FormData, key: string): string | null {
   return trimmed.length ? trimmed : null;
 }
 
+function num(formData: FormData, key: string): number | null {
+  const v = str(formData, key);
+  if (v === null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
 export async function updateProduct(id: string, formData: FormData) {
   const supabase = await createClient();
 
@@ -62,6 +69,32 @@ export async function updateProduct(id: string, formData: FormData) {
       }
     }
   }
+
+  revalidatePath(`/dashboard/products/${id}`);
+}
+
+export async function updateMarketData(id: string, formData: FormData) {
+  const supabase = await createClient();
+
+  const price = num(formData, "price");
+  const rating = num(formData, "rating");
+  const reviewCount = num(formData, "review_count");
+  const bsr = num(formData, "bsr");
+  const bsrCategory = str(formData, "bsr_category");
+
+  const { error } = await supabase
+    .from("products")
+    .update({ price, rating, review_count: reviewCount, bsr, bsr_category: bsrCategory })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await supabase.from("product_snapshots").insert({
+    product_id: id,
+    price,
+    rating,
+    review_count: reviewCount,
+    bsr,
+  });
 
   revalidatePath(`/dashboard/products/${id}`);
 }

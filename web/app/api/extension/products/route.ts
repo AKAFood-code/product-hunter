@@ -14,6 +14,8 @@ const ProductInput = z.object({
   brand: z.string().max(200).nullable().optional(),
   imageUrl: z.string().url().nullable().optional(),
   category: z.string().max(200).nullable().optional(),
+  bsr: z.number().int().positive().nullable().optional(),
+  bsrCategory: z.string().max(200).nullable().optional(),
   sellerName: z.string().max(200).nullable().optional(),
   sellerUrl: z.string().url().nullable().optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
@@ -96,6 +98,8 @@ export async function POST(request: Request) {
     if (input.brand != null) update.brand = input.brand;
     if (input.imageUrl != null) update.image_url = input.imageUrl;
     if (input.category != null) update.category = input.category;
+    if (input.bsr != null) update.bsr = input.bsr;
+    if (input.bsrCategory != null) update.bsr_category = input.bsrCategory;
     if (input.url != null) update.amazon_url = input.url;
     if (sellerId) update.seller_id = sellerId;
     if (Object.keys(update).length > 0) {
@@ -116,6 +120,8 @@ export async function POST(request: Request) {
         rating: input.rating ?? null,
         review_count: input.reviewCount ?? null,
         category: input.category ?? null,
+        bsr: input.bsr ?? null,
+        bsr_category: input.bsrCategory ?? null,
         seller_id: sellerId,
         priority: input.priority ?? "MEDIUM",
         notes: input.notes ?? null,
@@ -138,6 +144,7 @@ export async function POST(request: Request) {
     price: input.price ?? null,
     rating: input.rating ?? null,
     review_count: input.reviewCount ?? null,
+    bsr: input.bsr ?? null,
   });
 
   if (input.tags?.length) {

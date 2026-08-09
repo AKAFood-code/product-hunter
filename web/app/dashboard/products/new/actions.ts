@@ -74,6 +74,7 @@ export async function createProduct(formData: FormData) {
   const price = num(formData, "price");
   const rating = num(formData, "rating");
   const reviewCount = num(formData, "review_count");
+  const bsr = num(formData, "bsr");
 
   const { data: product, error } = await supabase
     .from("products")
@@ -89,6 +90,8 @@ export async function createProduct(formData: FormData) {
       rating,
       review_count: reviewCount,
       category: str(formData, "category"),
+      bsr,
+      bsr_category: str(formData, "bsr_category"),
       seller_id: sellerId,
       priority: str(formData, "priority") ?? "MEDIUM",
       notes: str(formData, "notes"),
@@ -101,12 +104,13 @@ export async function createProduct(formData: FormData) {
     throw new Error(error?.message ?? "Failed to create product");
   }
 
-  if (price != null || rating != null || reviewCount != null) {
+  if (price != null || rating != null || reviewCount != null || bsr != null) {
     await supabase.from("product_snapshots").insert({
       product_id: product.id,
       price,
       rating,
       review_count: reviewCount,
+      bsr,
     });
   }
 

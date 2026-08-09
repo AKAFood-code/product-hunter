@@ -96,6 +96,25 @@ function extractBrand() {
   return text.replace(/^(Visit the|Brand:)\s*/i, "").replace(/\s*Store$/i, "").trim();
 }
 
+function extractBSR() {
+  const candidates = [
+    "#detailBulletsWrapper_feature_div",
+    "#detailBullets_feature_div",
+    "#productDetails_detailBullets_sections1",
+    "#productDetails_db_sections",
+  ];
+
+  for (const selector of candidates) {
+    const text = document.querySelector(selector)?.textContent;
+    if (!text) continue;
+    const match = text.match(/Best Sellers Rank[^#\d]*#\s*([\d,]+)\s*in\s*([^(#\n]+)/i);
+    if (match) {
+      return { bsr: parseInteger(match[1]), bsrCategory: match[2].trim() };
+    }
+  }
+  return { bsr: null, bsrCategory: null };
+}
+
 function extractCategory() {
   const crumbs = document.querySelectorAll(
     "#wayfinding-breadcrumbs_feature_div a",
@@ -136,6 +155,7 @@ function extractSeller() {
 function extractProduct() {
   const asin = extractASIN(location.href);
   const seller = extractSeller();
+  const { bsr, bsrCategory } = extractBSR();
   return {
     isProductPage: Boolean(asin && extractTitle()),
     asin,
@@ -147,6 +167,8 @@ function extractProduct() {
     brand: extractBrand(),
     imageUrl: extractImage(),
     category: extractCategory(),
+    bsr,
+    bsrCategory,
     sellerName: seller.sellerName,
     sellerUrl: seller.sellerUrl,
   };

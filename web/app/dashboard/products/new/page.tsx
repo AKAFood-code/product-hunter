@@ -35,6 +35,8 @@ export default async function NewProductPage() {
           <Field label="Price (USD)" name="price" type="number" step="0.01" />
           <Field label="Rating" name="rating" type="number" step="0.1" min={0} max={5} />
           <Field label="Review Count" name="review_count" type="number" />
+          <Field label="Best Sellers Rank" name="bsr" type="number" placeholder="e.g. 1234" />
+          <Field label="BSR Category" name="bsr_category" placeholder="e.g. Home & Kitchen" />
         </div>
 
         <div className="border-t pt-4 grid grid-cols-2 gap-4">

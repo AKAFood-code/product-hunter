@@ -36,6 +36,8 @@ export type Product = {
   rating: number | null;
   review_count: number | null;
   category: string | null;
+  bsr: number | null;
+  bsr_category: string | null;
   seller_id: string | null;
   status: ProductStatus;
   priority: Priority;

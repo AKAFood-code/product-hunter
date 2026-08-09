@@ -19,15 +19,19 @@ export default async function ProductsPage({
     q?: string;
     collection?: string;
     tag?: string;
+    sort?: string;
   }>;
 }) {
-  const { status, priority, q, collection, tag } = await searchParams;
+  const { status, priority, q, collection, tag, sort } = await searchParams;
   const supabase = await createClient();
 
-  let query = supabase
-    .from("products")
-    .select("*, sellers(seller_name)")
-    .order("created_at", { ascending: false });
+  let query = supabase.from("products").select("*, sellers(seller_name)");
+
+  if (sort === "bsr") {
+    query = query.order("bsr", { ascending: true, nullsFirst: false });
+  } else {
+    query = query.order("created_at", { ascending: false });
+  }
 
   if (status) query = query.eq("status", status);
   if (priority) query = query.eq("priority", priority);
@@ -60,6 +64,13 @@ export default async function ProductsPage({
   const { data, error } = await query.limit(200);
   const products = (data ?? []) as unknown as ProductWithSeller[];
 
+  const bsrSortParams = new URLSearchParams();
+  if (status) bsrSortParams.set("status", status);
+  if (priority) bsrSortParams.set("priority", priority);
+  if (q) bsrSortParams.set("q", q);
+  if (sort !== "bsr") bsrSortParams.set("sort", "bsr");
+  const bsrSortHref = `/dashboard/products?${bsrSortParams.toString()}`;
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
@@ -78,6 +89,7 @@ export default async function ProductsPage({
       </div>
 
       <form className="flex flex-wrap gap-3 items-center" method="get">
+        {sort && <input type="hidden" name="sort" value={sort} />}
         <Input
           name="q"
           placeholder="Search title, brand, ASIN, notes…"
@@ -127,6 +139,11 @@ export default async function ProductsPage({
                 <th className="p-3 font-medium">Price</th>
                 <th className="p-3 font-medium">Rating</th>
                 <th className="p-3 font-medium">Reviews</th>
+                <th className="p-3 font-medium">
+                  <Link href={bsrSortHref} className="hover:text-foreground">
+                    BSR {sort === "bsr" ? "▲" : ""}
+                  </Link>
+                </th>
                 <th className="p-3 font-medium">Seller</th>
                 <th className="p-3 font-medium">Status</th>
                 <th className="p-3 font-medium">Priority</th>
@@ -161,6 +178,9 @@ export default async function ProductsPage({
                   </td>
                   <td className="p-3 whitespace-nowrap">{p.rating ?? "—"}</td>
                   <td className="p-3 whitespace-nowrap">{p.review_count ?? "—"}</td>
+                  <td className="p-3 whitespace-nowrap">
+                    {p.bsr != null ? `#${p.bsr.toLocaleString()}` : "—"}
+                  </td>
                   <td className="p-3 whitespace-nowrap max-w-[160px] truncate">
                     {p.sellers?.seller_name ?? "—"}
                   </td>

@@ -79,6 +79,11 @@ function renderProduct(product, { baseUrl, token }) {
         <div class="ph-meta">
           ${money(product.price)} · ${product.rating ?? "—"}★ · ${product.reviewCount ?? "—"} reviews
         </div>
+        ${
+          product.bsr
+            ? `<div class="ph-meta">BSR #${product.bsr.toLocaleString()}${product.bsrCategory ? ` in ${product.bsrCategory}` : ""}</div>`
+            : ""
+        }
         <div class="ph-meta">${product.sellerName || "Seller unknown"}</div>
       </div>
     </div>
@@ -131,6 +136,8 @@ function renderProduct(product, { baseUrl, token }) {
         brand: product.brand,
         imageUrl: product.imageUrl,
         category: product.category,
+        bsr: product.bsr,
+        bsrCategory: product.bsrCategory,
         sellerName: product.sellerName,
         sellerUrl: product.sellerUrl,
         priority: document.getElementById("priority").value,

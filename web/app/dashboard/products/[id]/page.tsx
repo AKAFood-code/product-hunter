@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PRODUCT_STATUSES, PRIORITIES } from "@/lib/types";
 import type { Seller } from "@/lib/types";
 import { ExternalLink, Trash2 } from "lucide-react";
-import { updateProduct, setStatus, deleteProduct } from "./actions";
+import { updateProduct, updateMarketData, setStatus, deleteProduct } from "./actions";
 
 export default async function ProductDetailPage({
   params,
@@ -48,6 +48,7 @@ export default async function ProductDetailPage({
     .join(", ");
 
   const boundUpdate = updateProduct.bind(null, id);
+  const boundUpdateMarketData = updateMarketData.bind(null, id);
   const boundShortlist = async () => {
     "use server";
     await setStatus(id, "SHORTLIST");
@@ -84,6 +85,12 @@ export default async function ProductDetailPage({
             {product.price != null && <span>Price: ${product.price}</span>}
             {product.rating != null && <span>Rating: {product.rating}</span>}
             {product.review_count != null && <span>Reviews: {product.review_count}</span>}
+            {product.bsr != null && (
+              <span>
+                BSR: #{product.bsr.toLocaleString()}
+                {product.bsr_category && ` in ${product.bsr_category}`}
+              </span>
+            )}
           </div>
           {seller && (
             <div className="text-sm mt-1">
@@ -122,6 +129,45 @@ export default async function ProductDetailPage({
           </Button>
         </form>
       </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <form action={boundUpdateMarketData} className="flex flex-col gap-4">
+            <h2 className="text-sm font-semibold">Market Data</h2>
+            <p className="text-xs text-muted-foreground -mt-3">
+              Update these when you revisit the listing — each save is recorded to price/rank
+              history.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="price">Price (USD)</Label>
+                <Input id="price" name="price" type="number" step="0.01" defaultValue={product.price ?? ""} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="rating">Rating</Label>
+                <Input id="rating" name="rating" type="number" step="0.1" min={0} max={5} defaultValue={product.rating ?? ""} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="review_count">Reviews</Label>
+                <Input id="review_count" name="review_count" type="number" defaultValue={product.review_count ?? ""} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="bsr">Best Sellers Rank</Label>
+                <Input id="bsr" name="bsr" type="number" defaultValue={product.bsr ?? ""} />
+              </div>
+              <div className="flex flex-col gap-1.5 col-span-2">
+                <Label htmlFor="bsr_category">BSR Category</Label>
+                <Input id="bsr_category" name="bsr_category" defaultValue={product.bsr_category ?? ""} placeholder="e.g. Home & Kitchen" />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" variant="secondary">
+                Update Market Data
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="pt-6">
