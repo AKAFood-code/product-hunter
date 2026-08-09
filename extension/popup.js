@@ -160,6 +160,7 @@ function renderProduct(product, { baseUrl, token, collections }) {
         bsrCategory: product.bsrCategory,
         sellerName: product.sellerName,
         sellerUrl: product.sellerUrl,
+        sellerExternalId: product.sellerExternalId,
         priority: document.getElementById("priority").value,
         collectionId: document.getElementById("collection").value || null,
         notes: document.getElementById("notes").value || null,
@@ -191,6 +192,7 @@ function renderProduct(product, { baseUrl, token, collections }) {
         const result = await saveToApi("/api/extension/sellers", baseUrl, token, {
           sellerName: product.sellerName,
           sellerUrl: product.sellerUrl,
+          sellerExternalId: product.sellerExternalId,
         });
         feedback.innerHTML = `
           <p class="ph-badge">✓ ${result.alreadyExisted ? "Seller already saved" : "Seller saved"}</p>

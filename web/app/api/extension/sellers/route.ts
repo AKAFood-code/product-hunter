@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 const SellerInput = z.object({
   sellerName: z.string().max(200).nullable().optional(),
   sellerUrl: z.string().url().nullable().optional(),
+  sellerExternalId: z.string().max(100).nullable().optional(),
   storefrontName: z.string().max(200).nullable().optional(),
   storefrontUrl: z.string().url().nullable().optional(),
   country: z.string().max(100).nullable().optional(),
@@ -37,14 +38,12 @@ export async function POST(request: Request) {
   const marketplace = "amazon_us";
 
   let existingSeller: { id: string } | null = null;
-  if (input.sellerUrl) {
-    const { data } = await supabase
-      .from("sellers")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("marketplace", marketplace)
-      .eq("seller_url", input.sellerUrl)
-      .maybeSingle();
+  if (input.sellerExternalId || input.sellerUrl) {
+    let query = supabase.from("sellers").select("id").eq("user_id", userId).eq("marketplace", marketplace);
+    query = input.sellerExternalId
+      ? query.eq("seller_external_id", input.sellerExternalId)
+      : query.eq("seller_url", input.sellerUrl as string);
+    const { data } = await query.maybeSingle();
     existingSeller = data;
   }
 
@@ -70,6 +69,7 @@ export async function POST(request: Request) {
         marketplace,
         seller_name: input.sellerName ?? null,
         seller_url: input.sellerUrl ?? null,
+        seller_external_id: input.sellerExternalId ?? null,
         storefront_name: input.storefrontName ?? null,
         storefront_url: input.storefrontUrl ?? null,
         country: input.country ?? null,

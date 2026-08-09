@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateExtensionRequest, CORS_HEADERS } from "@/lib/extension-auth";
+import { findOrCreateSeller } from "@/lib/seller-upsert";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ const ProductInput = z.object({
   bsrCategory: z.string().max(200).nullable().optional(),
   sellerName: z.string().max(200).nullable().optional(),
   sellerUrl: z.string().url().nullable().optional(),
+  sellerExternalId: z.string().max(100).nullable().optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
   notes: z.string().max(5000).nullable().optional(),
   tags: z.array(z.string().max(50)).optional(),
@@ -46,32 +48,11 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const marketplace = "amazon_us";
 
-  let sellerId: string | null = null;
-  if (input.sellerUrl) {
-    const { data: existingSeller } = await supabase
-      .from("sellers")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("marketplace", marketplace)
-      .eq("seller_url", input.sellerUrl)
-      .maybeSingle();
-
-    if (existingSeller) {
-      sellerId = existingSeller.id;
-    } else {
-      const { data: newSeller } = await supabase
-        .from("sellers")
-        .insert({
-          user_id: userId,
-          marketplace,
-          seller_name: input.sellerName ?? null,
-          seller_url: input.sellerUrl,
-        })
-        .select("id")
-        .single();
-      sellerId = newSeller?.id ?? null;
-    }
-  }
+  const sellerId = await findOrCreateSeller(supabase, userId, marketplace, {
+    sellerName: input.sellerName,
+    sellerUrl: input.sellerUrl,
+    sellerExternalId: input.sellerExternalId,
+  });
 
   let existingProduct: { id: string } | null = null;
   if (input.asin) {

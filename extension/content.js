@@ -144,6 +144,20 @@ function extractCategory() {
   return crumbs[crumbs.length - 1]?.textContent?.trim() ?? null;
 }
 
+// Amazon's seller links (e.g. .../at-a-glance.html?...&seller=A2XXXX&asin=B0YYYY&...)
+// bake the *currently viewed product's* ASIN into the URL, so the same
+// seller gets a different-looking link on every product page. The
+// `seller=` param is Amazon's actual stable seller id — extract it and
+// build a clean, canonical storefront link instead of storing the raw
+// (ASIN-polluted) URL.
+function extractSellerExternalId(url) {
+  try {
+    return new URL(url, location.href).searchParams.get("seller");
+  } catch {
+    return null;
+  }
+}
+
 function extractSeller() {
   const candidates = [
     "#sellerProfileTriggerId",
@@ -155,10 +169,14 @@ function extractSeller() {
     if (el) {
       const name = el.textContent?.trim();
       const href = el.getAttribute("href");
-      if (name) {
+      if (name && href) {
+        const sellerExternalId = extractSellerExternalId(href);
         return {
           sellerName: name,
-          sellerUrl: href ? new URL(href, location.href).href : null,
+          sellerExternalId,
+          sellerUrl: sellerExternalId
+            ? `https://www.amazon.com/sp?seller=${sellerExternalId}`
+            : new URL(href, location.href).href,
         };
       }
     }
@@ -167,10 +185,14 @@ function extractSeller() {
   // Fallback: "Ships from and sold by Amazon.com" style text with no link
   const merchantText = getFirstText(["#merchant-info"]);
   if (merchantText) {
-    return { sellerName: merchantText.replace(/^.*sold by\s*/i, "").trim(), sellerUrl: null };
+    return {
+      sellerName: merchantText.replace(/^.*sold by\s*/i, "").trim(),
+      sellerExternalId: null,
+      sellerUrl: null,
+    };
   }
 
-  return { sellerName: null, sellerUrl: null };
+  return { sellerName: null, sellerExternalId: null, sellerUrl: null };
 }
 
 async function extractProduct() {
@@ -197,6 +219,7 @@ async function extractProduct() {
     bsr,
     bsrCategory,
     sellerName: seller.sellerName,
+    sellerExternalId: seller.sellerExternalId,
     sellerUrl: seller.sellerUrl,
   };
 }
