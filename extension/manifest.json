@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Product Hunter",
+  "version": "0.1.0",
+  "description": "Save Amazon products and sellers for research.",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": [
+    "https://www.amazon.com/*",
+    "https://product-hunter-bay.vercel.app/*",
+    "http://localhost:3000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://www.amazon.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
