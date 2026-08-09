@@ -97,20 +97,14 @@ function extractBrand() {
 }
 
 function extractBSR() {
-  const candidates = [
-    "#detailBulletsWrapper_feature_div",
-    "#detailBullets_feature_div",
-    "#productDetails_detailBullets_sections1",
-    "#productDetails_db_sections",
-  ];
-
-  for (const selector of candidates) {
-    const text = document.querySelector(selector)?.textContent;
-    if (!text) continue;
-    const match = text.match(/Best Sellers Rank[^#\d]*#\s*([\d,]+)\s*in\s*([^(#\n]+)/i);
-    if (match) {
-      return { bsr: parseInteger(match[1]), bsrCategory: match[2].trim() };
-    }
+  // Amazon has multiple PDP layouts (classic detail bullets, tech spec
+  // tables, the newer redesign) and this section is sometimes lazy-loaded
+  // as you scroll — searching the whole rendered page text is far more
+  // resilient than guessing today's container id.
+  const text = document.body.innerText || "";
+  const match = text.match(/Best Sellers Rank[^#\d]*#\s*([\d,]+)\s*in\s*([^(#\n]+)/i);
+  if (match) {
+    return { bsr: parseInteger(match[1]), bsrCategory: match[2].trim() };
   }
   return { bsr: null, bsrCategory: null };
 }
