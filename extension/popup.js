@@ -33,6 +33,19 @@ async function extractFromTab(tabId) {
   }
 }
 
+async function fetchCollections(baseUrl, token) {
+  try {
+    const res = await fetch(`${baseUrl}/api/extension/collections`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.collections || [];
+  } catch {
+    return [];
+  }
+}
+
 async function saveToApi(path, baseUrl, token, body) {
   const res = await fetch(`${baseUrl}${path}`, {
     method: "POST",
@@ -70,7 +83,7 @@ function renderNoContentScript() {
   `);
 }
 
-function renderProduct(product, { baseUrl, token }) {
+function renderProduct(product, { baseUrl, token, collections }) {
   render(`
     <div class="ph-product">
       <img src="${product.imageUrl || ""}" alt="" onerror="this.style.visibility='hidden'" />
@@ -95,6 +108,13 @@ function renderProduct(product, { baseUrl, token }) {
           <option value="LOW">Low</option>
           <option value="MEDIUM" selected>Medium</option>
           <option value="HIGH">High</option>
+        </select>
+      </label>
+      <label class="ph-field">
+        <span>Collection</span>
+        <select id="collection">
+          <option value="">None</option>
+          ${collections.map((c) => `<option value="${c.id}">${c.name}</option>`).join("")}
         </select>
       </label>
     </div>
@@ -141,6 +161,7 @@ function renderProduct(product, { baseUrl, token }) {
         sellerName: product.sellerName,
         sellerUrl: product.sellerUrl,
         priority: document.getElementById("priority").value,
+        collectionId: document.getElementById("collection").value || null,
         notes: document.getElementById("notes").value || null,
         tags: tags ? tags.split(",").map((t) => t.trim()).filter(Boolean) : [],
       });
@@ -199,7 +220,10 @@ async function main() {
     return;
   }
 
-  const product = await extractFromTab(tab.id);
+  const [product, collections] = await Promise.all([
+    extractFromTab(tab.id),
+    fetchCollections(baseUrl, token),
+  ]);
   if (!product) {
     renderNoContentScript();
     return;
@@ -207,14 +231,14 @@ async function main() {
 
   if (!product.isProductPage) {
     if (product.sellerName) {
-      renderProduct(product, { baseUrl, token });
+      renderProduct(product, { baseUrl, token, collections });
     } else {
       render(`<p class="ph-hint">No product detected on this page yet.</p>`);
     }
     return;
   }
 
-  renderProduct(product, { baseUrl, token });
+  renderProduct(product, { baseUrl, token, collections });
 }
 
 main();

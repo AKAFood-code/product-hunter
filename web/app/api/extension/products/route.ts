@@ -21,6 +21,7 @@ const ProductInput = z.object({
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
   notes: z.string().max(5000).nullable().optional(),
   tags: z.array(z.string().max(50)).optional(),
+  collectionId: z.string().uuid().nullable().optional(),
 });
 
 export async function OPTIONS() {
@@ -146,6 +147,23 @@ export async function POST(request: Request) {
     review_count: input.reviewCount ?? null,
     bsr: input.bsr ?? null,
   });
+
+  if (input.collectionId) {
+    const { data: collection } = await supabase
+      .from("collections")
+      .select("id")
+      .eq("id", input.collectionId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (collection) {
+      await supabase
+        .from("product_collections")
+        .upsert(
+          { product_id: productId, collection_id: collection.id },
+          { onConflict: "product_id,collection_id" },
+        );
+    }
+  }
 
   if (input.tags?.length) {
     const names = [...new Set(input.tags.map((t) => t.trim().toLowerCase()).filter(Boolean))];
