@@ -46,6 +46,27 @@ async function fetchCollections(baseUrl, token) {
   }
 }
 
+async function fetchProducts(baseUrl, token) {
+  try {
+    const res = await fetch(`${baseUrl}/api/extension/products`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.products || [];
+  } catch {
+    return [];
+  }
+}
+
+async function extractGenericFromTab(tabId) {
+  try {
+    return await chrome.tabs.sendMessage(tabId, { type: "PRODUCT_HUNTER_EXTRACT_GENERIC" });
+  } catch {
+    return null;
+  }
+}
+
 async function saveToApi(path, baseUrl, token, body) {
   const res = await fetch(`${baseUrl}${path}`, {
     method: "POST",
@@ -70,10 +91,6 @@ function renderNoToken() {
   document.getElementById("openSettings").addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
   });
-}
-
-function renderNotAmazon() {
-  render(`<p class="ph-hint">Open an Amazon product page to save it here.</p>`);
 }
 
 function renderNoContentScript() {
@@ -209,6 +226,132 @@ function renderProduct(product, { baseUrl, token, collections }) {
   }
 }
 
+function renderSourcingMatch(page, { baseUrl, token, products }) {
+  render(`
+    <div class="ph-product">
+      <img src="${page.imageUrl || ""}" alt="" onerror="this.style.visibility='hidden'" />
+      <div class="ph-product-info">
+        <div class="ph-title">${page.title || "Untitled page"}</div>
+        <div class="ph-meta">${page.siteName || ""}</div>
+      </div>
+    </div>
+    <p class="ph-hint">Not an Amazon page — save this as a sourcing lead linked to one of your
+    tracked products.</p>
+
+    <label class="ph-field">
+      <span>Link to product</span>
+      <input id="productSearch" type="text" placeholder="Search your products…" autocomplete="off" />
+    </label>
+    <div id="pickerArea"></div>
+
+    <label class="ph-field">
+      <span>Source price</span>
+      <input id="sourcePrice" type="number" step="0.01" placeholder="Optional" />
+    </label>
+
+    <label class="ph-field">
+      <span>Notes</span>
+      <textarea id="notes" placeholder="Optional"></textarea>
+    </label>
+
+    <div id="feedback"></div>
+
+    <div class="ph-actions">
+      <button class="ph-primary" id="saveMatch" disabled>Save Sourcing Match</button>
+    </div>
+  `);
+
+  let selectedProduct = null;
+  const pickerArea = document.getElementById("pickerArea");
+  const searchInput = document.getElementById("productSearch");
+  const saveBtn = document.getElementById("saveMatch");
+  const feedback = document.getElementById("feedback");
+
+  function renderPicker() {
+    if (selectedProduct) {
+      pickerArea.innerHTML = `
+        <div class="ph-picker-selected">
+          <span>Linked to: ${selectedProduct.title || selectedProduct.asin || "Untitled"}</span>
+          <button type="button" id="clearSelection">change</button>
+        </div>
+      `;
+      document.getElementById("clearSelection").addEventListener("click", () => {
+        selectedProduct = null;
+        searchInput.value = "";
+        saveBtn.disabled = true;
+        renderPicker();
+        searchInput.focus();
+      });
+      return;
+    }
+
+    const query = searchInput.value.trim().toLowerCase();
+    const matches = (query ? products.filter((p) => (p.title || "").toLowerCase().includes(query)) : products).slice(0, 8);
+
+    if (matches.length === 0) {
+      pickerArea.innerHTML = `<p class="ph-hint">No matching products.</p>`;
+      return;
+    }
+
+    pickerArea.innerHTML = `
+      <div class="ph-picker-results">
+        ${matches
+          .map(
+            (p) => `
+          <button type="button" class="ph-picker-item" data-id="${p.id}">
+            <img src="${p.image_url || ""}" alt="" onerror="this.style.visibility='hidden'" />
+            <span>${p.title || p.asin || "Untitled"}</span>
+          </button>
+        `,
+          )
+          .join("")}
+      </div>
+    `;
+
+    pickerArea.querySelectorAll(".ph-picker-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedProduct = products.find((p) => p.id === btn.dataset.id);
+        saveBtn.disabled = false;
+        renderPicker();
+      });
+    });
+  }
+
+  searchInput.addEventListener("input", renderPicker);
+  renderPicker();
+
+  saveBtn.addEventListener("click", async () => {
+    if (!selectedProduct) return;
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    feedback.innerHTML = "";
+    try {
+      const priceValue = document.getElementById("sourcePrice").value;
+      const result = await saveToApi("/api/extension/sourcing-matches", baseUrl, token, {
+        usProductId: selectedProduct.id,
+        sourceUrl: page.url,
+        sourceTitle: page.title,
+        sourcePrice: priceValue ? Number(priceValue) : null,
+        sourceMarketplace: page.siteName,
+        imageUrl: page.imageUrl,
+        notes: document.getElementById("notes").value || null,
+      });
+      feedback.innerHTML = `
+        <p class="ph-badge">✓ Sourcing match saved</p>
+        <a href="${baseUrl}/dashboard/products/${selectedProduct.id}" target="_blank" class="ph-hint">
+          Open product in Product Hunter →
+        </a>
+      `;
+      saveBtn.textContent = "Save Sourcing Match";
+      saveBtn.disabled = false;
+    } catch (err) {
+      feedback.innerHTML = `<p class="ph-error">${err.message}</p>`;
+      saveBtn.textContent = "Save Sourcing Match";
+      saveBtn.disabled = false;
+    }
+  });
+}
+
 async function main() {
   const { baseUrl, token } = await getSettings();
   if (!token) {
@@ -217,8 +360,23 @@ async function main() {
   }
 
   const tab = await getActiveTab();
-  if (!tab?.url || !/^https:\/\/www\.amazon\.com\//.test(tab.url)) {
-    renderNotAmazon();
+  const isAmazon = tab?.url && /^https:\/\/www\.amazon\.com\//.test(tab.url);
+
+  if (!isAmazon) {
+    const [page, products] = await Promise.all([
+      extractGenericFromTab(tab?.id),
+      fetchProducts(baseUrl, token),
+    ]);
+    if (!page) {
+      renderNoContentScript();
+      return;
+    }
+    if (products.length === 0) {
+      render(`<p class="ph-hint">Save at least one Amazon product first — sourcing leads need
+      something to link to.</p>`);
+      return;
+    }
+    renderSourcingMatch(page, { baseUrl, token, products });
     return;
   }
 

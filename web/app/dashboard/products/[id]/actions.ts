@@ -111,3 +111,31 @@ export async function deleteProduct(id: string) {
   await supabase.from("products").delete().eq("id", id);
   redirect("/dashboard/products");
 }
+
+export async function createSourcingMatch(productId: string, formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const { error } = await supabase.from("sourcing_matches").insert({
+    user_id: user.id,
+    us_product_id: productId,
+    source_url: str(formData, "source_url"),
+    source_title: str(formData, "source_title"),
+    source_price: num(formData, "source_price"),
+    source_marketplace: str(formData, "source_marketplace"),
+    image_url: str(formData, "image_url"),
+    notes: str(formData, "notes"),
+  });
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/dashboard/products/${productId}`);
+}
+
+export async function deleteSourcingMatch(id: string, productId: string) {
+  const supabase = await createClient();
+  await supabase.from("sourcing_matches").delete().eq("id", id);
+  revalidatePath(`/dashboard/products/${productId}`);
+}

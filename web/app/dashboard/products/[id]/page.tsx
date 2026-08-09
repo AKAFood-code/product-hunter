@@ -9,8 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { PRODUCT_STATUSES, PRIORITIES } from "@/lib/types";
 import type { Seller } from "@/lib/types";
-import { ExternalLink, Trash2 } from "lucide-react";
-import { updateProduct, updateMarketData, setStatus, deleteProduct } from "./actions";
+import { ExternalLink, Trash2, Plus } from "lucide-react";
+import {
+  updateProduct,
+  updateMarketData,
+  setStatus,
+  deleteProduct,
+  createSourcingMatch,
+  deleteSourcingMatch,
+} from "./actions";
 
 export default async function ProductDetailPage({
   params,
@@ -23,14 +30,20 @@ export default async function ProductDetailPage({
   const { duplicate } = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: product }, { data: collections }, { data: productTags }] = await Promise.all([
-    supabase.from("products").select("*, sellers(*)").eq("id", id).maybeSingle(),
-    supabase.from("collections").select("id, name").order("name"),
-    supabase
-      .from("product_tags")
-      .select("tags(name)")
-      .eq("product_id", id),
-  ]);
+  const [{ data: product }, { data: collections }, { data: productTags }, { data: sourcingMatches }] =
+    await Promise.all([
+      supabase.from("products").select("*, sellers(*)").eq("id", id).maybeSingle(),
+      supabase.from("collections").select("id, name").order("name"),
+      supabase
+        .from("product_tags")
+        .select("tags(name)")
+        .eq("product_id", id),
+      supabase
+        .from("sourcing_matches")
+        .select("*")
+        .eq("us_product_id", id)
+        .order("created_at", { ascending: false }),
+    ]);
 
   if (!product) notFound();
 
@@ -58,6 +71,7 @@ export default async function ProductDetailPage({
     await setStatus(id, "REJECTED");
   };
   const boundDelete = deleteProduct.bind(null, id);
+  const boundCreateSourcingMatch = createSourcingMatch.bind(null, id);
 
   return (
     <div className="max-w-3xl flex flex-col gap-6">
@@ -223,6 +237,97 @@ export default async function ProductDetailPage({
           </form>
         </CardContent>
       </Card>
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <h2 className="font-semibold">Sourcing Matches</h2>
+          <p className="text-sm text-muted-foreground">
+            Manufacturer/supplier candidates for this product — saved from the Chrome extension
+            on non-Amazon pages, or added manually below.
+          </p>
+        </div>
+
+        {sourcingMatches && sourcingMatches.length > 0 && (
+          <div className="flex flex-col gap-2">
+            {sourcingMatches.map((m) => (
+              <div key={m.id} className="flex items-center gap-3 border rounded-lg p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={m.image_url ?? undefined}
+                  alt=""
+                  className="size-12 rounded object-cover bg-muted shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium truncate">
+                    {m.source_title ?? "Untitled source"}
+                  </div>
+                  <div className="text-xs text-muted-foreground flex flex-wrap gap-x-3">
+                    {m.source_price != null && (
+                      <span>
+                        {m.source_currency ?? "USD"} {m.source_price}
+                      </span>
+                    )}
+                    {m.source_marketplace && <span>{m.source_marketplace}</span>}
+                  </div>
+                  {m.notes && <div className="text-xs text-muted-foreground mt-1">{m.notes}</div>}
+                </div>
+                {m.source_url && (
+                  <Button asChild variant="outline" size="sm">
+                    <a href={m.source_url} target="_blank" rel="noreferrer">
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </Button>
+                )}
+                <form action={deleteSourcingMatch.bind(null, m.id, id)}>
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </form>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Card>
+          <CardContent className="pt-6">
+            <form action={boundCreateSourcingMatch} className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5 col-span-2">
+                  <Label htmlFor="source_url">Source URL</Label>
+                  <Input id="source_url" name="source_url" type="url" placeholder="https://manufacturer.com/product" />
+                </div>
+                <div className="flex flex-col gap-1.5 col-span-2">
+                  <Label htmlFor="source_title">Title</Label>
+                  <Input id="source_title" name="source_title" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="source_price">Price</Label>
+                  <Input id="source_price" name="source_price" type="number" step="0.01" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="source_marketplace">Site / Marketplace</Label>
+                  <Input id="source_marketplace" name="source_marketplace" placeholder="e.g. manufacturer.com" />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="sourcing_notes">Notes</Label>
+                <Textarea id="sourcing_notes" name="notes" rows={3} />
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" variant="secondary">
+                  <Plus className="size-4" />
+                  Add Sourcing Match
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

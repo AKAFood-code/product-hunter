@@ -30,6 +30,29 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
+// Lightweight list for the extension's product-picker (used when linking a
+// sourcing match to an existing Amazon product).
+export async function GET(request: Request) {
+  const auth = await authenticateExtensionRequest(request);
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
+  }
+  const { supabase, userId } = auth;
+
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, title, asin, image_url")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(300);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500, headers: CORS_HEADERS });
+  }
+
+  return NextResponse.json({ products: data ?? [] }, { headers: CORS_HEADERS });
+}
+
 export async function POST(request: Request) {
   const auth = await authenticateExtensionRequest(request);
   if (!auth) {

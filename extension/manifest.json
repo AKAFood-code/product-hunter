@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Product Hunter",
   "version": "0.1.0",
-  "description": "Save Amazon products and sellers for research.",
+  "description": "Save Amazon products and sellers for research, and manufacturer pages as sourcing leads.",
   "permissions": ["activeTab", "storage"],
   "host_permissions": [
     "https://www.amazon.com/*",
@@ -17,6 +17,12 @@
     {
       "matches": ["https://www.amazon.com/*"],
       "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": ["https://www.amazon.com/*"],
+      "js": ["generic.js"],
       "run_at": "document_idle"
     }
   ]
