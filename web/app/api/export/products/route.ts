@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     .select("*, sellers(seller_name)")
     .order("created_at", { ascending: false });
 
-  query = await applyProductFilters(supabase, query, { status, priority, q, collection, tag });
+  ({ query } = await applyProductFilters(supabase, query, { status, priority, q, collection, tag }));
 
   const { data, error } = await query.limit(5000);
   if (error) {

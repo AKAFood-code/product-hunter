@@ -34,7 +34,7 @@ export default async function ProductsPage({
     query = query.order("created_at", { ascending: false });
   }
 
-  query = await applyProductFilters(supabase, query, { status, priority, q, collection, tag });
+  ({ query } = await applyProductFilters(supabase, query, { status, priority, q, collection, tag }));
 
   const { data, error } = await query.limit(200);
   const products = (data ?? []) as unknown as ProductWithSeller[];

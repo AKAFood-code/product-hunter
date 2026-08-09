@@ -14,6 +14,11 @@ export type ProductFilterParams = {
  * to a query. Shared by the dashboard list page and the CSV export route so
  * the export always matches exactly what's on screen.
  */
+// Supabase's query builder is "thenable" (awaiting it executes the query).
+// Returning it directly from an async function causes `await` at the call
+// site to auto-unwrap it too — silently running the query early and handing
+// back {data, error} instead of the builder. Wrapping it in a plain object
+// (not thenable) prevents that flattening.
 export async function applyProductFilters(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any, "public", any>,
@@ -21,7 +26,7 @@ export async function applyProductFilters(
   baseQuery: any,
   { status, priority, q, collection, tag }: ProductFilterParams,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): Promise<any> {
+): Promise<{ query: any }> {
   let query = baseQuery;
 
   if (status) query = query.eq("status", status);
@@ -52,5 +57,5 @@ export async function applyProductFilters(
     query = query.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
   }
 
-  return query;
+  return { query };
 }
