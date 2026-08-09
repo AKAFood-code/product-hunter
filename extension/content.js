@@ -109,6 +109,33 @@ function extractBSR() {
   return { bsr: null, bsrCategory: null };
 }
 
+function findExpanderButton() {
+  const candidates = Array.from(document.querySelectorAll("a, button, span, div"));
+  return candidates.find((el) => {
+    if (el.children.length > 0) return false; // leaf nodes only
+    const text = el.textContent?.trim().toLowerCase();
+    return (
+      text === "see all product specifications" ||
+      text === "see more product details" ||
+      text === "product information"
+    );
+  });
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// On Amazon's newer PDP layout, the "Best Sellers Rank" text doesn't exist
+// in the DOM at all until an accordion is expanded — it's not just hidden.
+// Click through it once and give React a moment to render before retrying.
+async function ensureDetailsExpanded() {
+  const btn = findExpanderButton();
+  if (!btn) return;
+  btn.click();
+  await wait(500);
+}
+
 function extractCategory() {
   const crumbs = document.querySelectorAll(
     "#wayfinding-breadcrumbs_feature_div a",
@@ -146,10 +173,16 @@ function extractSeller() {
   return { sellerName: null, sellerUrl: null };
 }
 
-function extractProduct() {
+async function extractProduct() {
   const asin = extractASIN(location.href);
   const seller = extractSeller();
-  const { bsr, bsrCategory } = extractBSR();
+
+  let { bsr, bsrCategory } = extractBSR();
+  if (bsr == null) {
+    await ensureDetailsExpanded();
+    ({ bsr, bsrCategory } = extractBSR());
+  }
+
   return {
     isProductPage: Boolean(asin && extractTitle()),
     asin,
@@ -170,7 +203,7 @@ function extractProduct() {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "PRODUCT_HUNTER_EXTRACT") {
-    sendResponse(extractProduct());
+    extractProduct().then(sendResponse);
+    return true; // keep the message channel open for the async response
   }
-  return true;
 });
