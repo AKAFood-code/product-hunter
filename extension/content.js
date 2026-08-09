@@ -158,6 +158,17 @@ function extractSellerExternalId(url) {
   }
 }
 
+// When Amazon itself is the seller ("Shipper / Seller: Amazon.com"), there's
+// no seller id or link to dedupe by — without this, every self-fulfilled
+// product would create its own separate "Amazon.com" seller row (the exact
+// duplicate-seller bug fixed earlier, recurring). Give it a fixed synthetic
+// identity so every such product links to the same one canonical row.
+const AMAZON_SELF_SELLER_ID = "AMAZON_DIRECT";
+
+function isAmazonItself(name) {
+  return /^amazon(\.com)?\.?$/i.test(name.trim());
+}
+
 function extractSeller() {
   const candidates = [
     "#sellerProfileTriggerId",
@@ -185,11 +196,27 @@ function extractSeller() {
   // Fallback: "Ships from and sold by Amazon.com" style text with no link
   const merchantText = getFirstText(["#merchant-info"]);
   if (merchantText) {
-    return {
-      sellerName: merchantText.replace(/^.*sold by\s*/i, "").trim(),
-      sellerExternalId: null,
-      sellerUrl: null,
-    };
+    const name = merchantText.replace(/^.*sold by\s*/i, "").trim();
+    if (name) {
+      return isAmazonItself(name)
+        ? { sellerName: "Amazon.com", sellerExternalId: AMAZON_SELF_SELLER_ID, sellerUrl: "https://www.amazon.com" }
+        : { sellerName: name, sellerExternalId: null, sellerUrl: null };
+    }
+  }
+
+  // Fallback: newer PDP layout shows "Shipper / Seller" as plain text in a
+  // side panel rather than a #merchant-info block at all.
+  const pageText = document.body.innerText || "";
+  const panelMatch =
+    pageText.match(/Shipper\s*\/\s*Seller\s*\n?\s*([^\n]+)/i) ||
+    pageText.match(/^Seller\s*\n\s*([^\n]+)/im);
+  if (panelMatch) {
+    const name = panelMatch[1].trim();
+    if (name) {
+      return isAmazonItself(name)
+        ? { sellerName: "Amazon.com", sellerExternalId: AMAZON_SELF_SELLER_ID, sellerUrl: "https://www.amazon.com" }
+        : { sellerName: name, sellerExternalId: null, sellerUrl: null };
+    }
   }
 
   return { sellerName: null, sellerExternalId: null, sellerUrl: null };
