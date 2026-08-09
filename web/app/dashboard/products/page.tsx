@@ -6,7 +6,8 @@ import { Select } from "@/components/ui/select";
 import { StatusBadge, PriorityBadge } from "@/components/dashboard/status-badge";
 import { PRODUCT_STATUSES, PRIORITIES } from "@/lib/types";
 import type { Product, Seller } from "@/lib/types";
-import { Plus } from "lucide-react";
+import { applyProductFilters } from "@/lib/product-filters";
+import { Plus, Download } from "lucide-react";
 
 type ProductWithSeller = Product & { sellers: Pick<Seller, "seller_name"> | null };
 
@@ -33,33 +34,7 @@ export default async function ProductsPage({
     query = query.order("created_at", { ascending: false });
   }
 
-  if (status) query = query.eq("status", status);
-  if (priority) query = query.eq("priority", priority);
-  if (q) {
-    query = query.or(
-      `title.ilike.%${q}%,brand.ilike.%${q}%,asin.ilike.%${q}%,notes.ilike.%${q}%`,
-    );
-  }
-  if (collection) {
-    const { data: links } = await supabase
-      .from("product_collections")
-      .select("product_id")
-      .eq("collection_id", collection);
-    const ids = (links ?? []).map((l) => l.product_id);
-    query = query.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-  }
-  if (tag) {
-    const { data: tagRow } = await supabase
-      .from("tags")
-      .select("id")
-      .eq("name", tag.toLowerCase())
-      .maybeSingle();
-    const { data: links } = tagRow
-      ? await supabase.from("product_tags").select("product_id").eq("tag_id", tagRow.id)
-      : { data: [] };
-    const ids = (links ?? []).map((l) => l.product_id);
-    query = query.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-  }
+  query = await applyProductFilters(supabase, query, { status, priority, q, collection, tag });
 
   const { data, error } = await query.limit(200);
   const products = (data ?? []) as unknown as ProductWithSeller[];
@@ -71,6 +46,14 @@ export default async function ProductsPage({
   if (sort !== "bsr") bsrSortParams.set("sort", "bsr");
   const bsrSortHref = `/dashboard/products?${bsrSortParams.toString()}`;
 
+  const exportParams = new URLSearchParams();
+  if (status) exportParams.set("status", status);
+  if (priority) exportParams.set("priority", priority);
+  if (q) exportParams.set("q", q);
+  if (collection) exportParams.set("collection", collection);
+  if (tag) exportParams.set("tag", tag);
+  const exportHref = `/api/export/products?${exportParams.toString()}`;
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
@@ -80,12 +63,20 @@ export default async function ProductsPage({
             {products.length} product{products.length === 1 ? "" : "s"}
           </p>
         </div>
-        <Button asChild>
-          <Link href="/dashboard/products/new">
-            <Plus className="size-4" />
-            Add Product
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <a href={exportHref}>
+              <Download className="size-4" />
+              Export CSV
+            </a>
+          </Button>
+          <Button asChild>
+            <Link href="/dashboard/products/new">
+              <Plus className="size-4" />
+              Add Product
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <form className="flex flex-wrap gap-3 items-center" method="get">
